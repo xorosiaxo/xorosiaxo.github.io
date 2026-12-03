@@ -1,9 +1,9 @@
 /* Rosia: the website. A scene that opens like a trailer, a conversation that plays itself, and things that arrive as you scroll. */
 
-// Where the Download buttons lead: straight to the installer in the newest release on GitHub, so a click downloads it
-// rather than opening the releases page. Until GitHub has answered (or if it cannot be reached), the releases page.
+// Where the Download buttons lead: straight to the installer of the newest version, so a click downloads it rather than
+// opening the releases page. Until the version is known (or if it cannot be read), the releases page.
 const RELEASES = 'https://github.com/xorosiaxo/xorosiaxo.github.io/releases/latest';
-const LATEST = 'https://api.github.com/repos/xorosiaxo/xorosiaxo.github.io/releases/latest';
+const RELEASE_FILES = 'https://github.com/xorosiaxo/xorosiaxo.github.io/releases/download';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -13,32 +13,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (const a of $$('[data-download]')) a.href = RELEASES;
 
 /**
- * The installer's own download address from the newest release (the .exe attached to it). GitHub is asked on every
- * visit, so a new release is what downloads straight away; the last answer is kept only for when GitHub cannot be
- * reached (it allows each visitor about 60 questions an hour).
+ * The installer's address for the newest published version, or '' when that is not known. The version comes from the
+ * site's own update list: no rate limit (GitHub's API answers each visitor about 60 times an hour, and the old code then
+ * fell back to whatever it had saved last, an old installer), and always the version published last.
  */
 async function installerLink() {
-  const saved = () => {
-    try {
-      return JSON.parse(localStorage.getItem('rosia.installer') || 'null')?.url || '';
-    } catch {
-      return '';
-    }
-  };
   try {
-    const res = await fetch(LATEST, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (!res.ok) return saved();
-    const release = await res.json();
-    const exe = (release.assets || []).find((a) => /setup.*\.exe$|\.exe$/i.test(a.name));
-    if (!exe?.browser_download_url) return saved();
-    try {
-      localStorage.setItem('rosia.installer', JSON.stringify({ url: exe.browser_download_url, at: Date.now() }));
-    } catch {
-      /* private window: nothing to fall back on next time */
-    }
-    return exe.browser_download_url;
+    const res = await fetch('updates/latest.json', { cache: 'no-store' });
+    if (!res.ok) return '';
+    const { version } = await res.json();
+    if (!/^\d+\.\d+\.\d+$/.test(version || '')) return '';
+    return `${RELEASE_FILES}/v${version}/Rosia_${version}_x64-setup.exe`;
   } catch {
-    return saved();
+    return '';
   }
 }
 
