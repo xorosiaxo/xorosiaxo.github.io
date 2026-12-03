@@ -1,4 +1,4 @@
-/* Rosia: the website. A conversation that plays itself, a face that follows it, and things that arrive as you scroll. */
+/* Rosia: the website. A scene that opens like a trailer, a conversation that plays itself, and things that arrive as you scroll. */
 
 // Where the Download buttons lead: straight to the installer in the newest release on GitHub, so a click downloads it
 // rather than opening the releases page. Until GitHub has answered (or if it cannot be reached), the releases page.
@@ -52,8 +52,22 @@ installerLink().then((url) => {
 
 /* After a click on Download: how to run the installer (as administrator), and what to do if Windows hesitates. */
 const toast = $('#installToast');
-for (const a of $$('[data-download]')) a.addEventListener('click', () => { toast.hidden = false; });
+for (const a of $$('[data-download]')) {
+  a.addEventListener('click', () => {
+    // a button that only scrolls to the download section (no installer address yet) has nothing to explain
+    if (a.hasAttribute('download')) toast.hidden = false;
+  });
+}
 $('#installToastClose')?.addEventListener('click', () => { toast.hidden = true; });
+
+/* The newest version the app knows of, from the update channel that lives next to this page. */
+fetch('updates/latest.json', { cache: 'no-store' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((info) => {
+    const el = $('[data-version]');
+    if (el && info?.version) el.textContent = `Version ${info.version} · Windows 10 and 11`;
+  })
+  .catch(() => { /* the line keeps saying Windows 10 and 11 */ });
 
 /* "Try her now in your browser": the address is kept in try.json, so a new link is one small edit. While it is empty the
    buttons stay hidden and the page talks about the browser version as coming. */
@@ -69,30 +83,87 @@ async function tryLink() {
     a.hidden = false;
   }
   const note = $('[data-try-note]');
-  if (note) note.textContent = 'Free on your own computer. Or meet her in your browser first, nothing to install.';
-  const tag = $('[data-try-tag]');
-  if (tag) tag.textContent = 'In your browser · try it now';
+  if (note) note.textContent = 'Or meet her in your browser first, with nothing to install. Your chats come with you when you move to the app.';
 }
 tryLink();
 
-/* ---------- her face ---------- */
+/* ---------- the opening shot ---------- */
 
-const faces = $$('#portrait .face');
+const hero = $('#top');
+$$('.word i').forEach((el, i) => el.style.setProperty('--i', i));
+
+async function open() {
+  // wait for her picture so the title does not land on an empty scene (but never for more than a moment)
+  const img = $('.herpic img');
+  await Promise.race([img?.decode?.().catch(() => {}) ?? Promise.resolve(), wait(1600)]);
+  requestAnimationFrame(() => hero.classList.add('go'));
+}
+open();
+
+/* parallax: the layers move at different speeds as you scroll, and lean a little toward the pointer */
+let ticking = false;
+function frame() {
+  ticking = false;
+  const h = hero.offsetHeight;
+  const y = window.scrollY;
+  hero.style.setProperty('--s', Math.min(1, Math.max(0, y / h)).toFixed(4));
+  $('#top-bar').classList.toggle('scrolled', y > h * 0.5);
+  if (!calm) {
+    const mid = window.innerHeight / 2;
+    for (const el of $$('[data-drift]')) {
+      const r = el.parentElement.getBoundingClientRect();
+      if (r.bottom < -200 || r.top > window.innerHeight + 200) continue;
+      const offset = r.top + r.height / 2 - mid;
+      el.style.transform = `translate3d(0, ${(offset * Number(el.dataset.drift)).toFixed(1)}px, 0)`;
+    }
+    scrub();
+  }
+}
+const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+window.addEventListener('scroll', queue, { passive: true });
+window.addEventListener('resize', queue);
+
+if (!calm && window.matchMedia('(hover: hover)').matches) {
+  window.addEventListener('pointermove', (e) => {
+    if (window.scrollY > hero.offsetHeight) return;
+    hero.style.setProperty('--px', ((e.clientX / window.innerWidth - 0.5) * 2).toFixed(3));
+    hero.style.setProperty('--py', ((e.clientY / window.innerHeight - 0.5) * 2).toFixed(3));
+  }, { passive: true });
+}
+
+/* ---------- the opening statement: words light up as you read ---------- */
+
+const scrubEl = $('[data-scrub]');
+const words = [];
+if (scrubEl && !calm) {
+  const text = scrubEl.textContent.trim();
+  scrubEl.setAttribute('aria-label', text);
+  scrubEl.textContent = '';
+  for (const part of text.split(/\s+/)) {
+    const w = document.createElement('span');
+    w.className = 'w';
+    w.setAttribute('aria-hidden', 'true');
+    w.textContent = `${part} `;
+    scrubEl.appendChild(w);
+    words.push(w);
+  }
+}
+function scrub() {
+  if (!words.length) return;
+  const r = scrubEl.getBoundingClientRect();
+  const vh = window.innerHeight;
+  // from the block's top reaching 80% of the screen to its bottom reaching 45%
+  const p = Math.min(1, Math.max(0, (vh * 0.8 - r.top) / (r.height + vh * 0.35)));
+  const lit = p * words.length;
+  words.forEach((w, i) => w.style.setProperty('--on', Math.min(1, Math.max(0, lit - i)).toFixed(2)));
+}
+
+/* ---------- her face, and the conversation beside it ---------- */
+
+const roundel = $('#roundel');
 function setMood(mood) {
-  for (const f of faces) f.classList.toggle('on', f.dataset.mood === mood);
-  for (const b of $$('[data-set-mood]')) b.setAttribute('aria-pressed', String(b.dataset.setMood === mood));
+  if (roundel) roundel.src = `assets/her/${mood}.webp`;
 }
-
-let handsOff = 0; // while someone is choosing her expression themselves, the conversation leaves her face alone
-for (const b of $$('[data-set-mood]')) {
-  b.addEventListener('click', () => {
-    handsOff = Date.now() + 6000;
-    setMood(b.dataset.setMood);
-    $('#portrait').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
-  });
-}
-
-/* ---------- the conversation beside her ---------- */
 
 const SCRIPT = [
   { who: 'day', text: 'Thursday' },
@@ -100,7 +171,7 @@ const SCRIPT = [
   { who: 'her', text: "you've parallel parked in your head forty times, you're fine", mood: 'thinking' },
   { who: 'her', text: 'text me after', mood: 'winking' },
   { who: 'day', text: 'Saturday' },
-  { who: 'her', text: 'so. did you pass or do i need to be nice to you', mood: 'happy', first: true },
+  { who: 'her', text: 'so. did you pass or do i need to be nice to you', mood: 'happy' },
   { who: 'me', text: 'passed. two minors' },
   { who: 'her', text: 'KNEW it', mood: 'surprised' },
   { who: 'her', text: "i'm claiming the first lift", mood: 'laughing' }
@@ -109,22 +180,27 @@ const SCRIPT = [
 const thread = $('#demoThread');
 const status = $('#demoStatus');
 
-function bubble(who, html) {
+function bubble(who, html, asText) {
   const el = document.createElement('div');
   el.className = `msg ${who}`;
-  el.innerHTML = html;
+  if (asText) el.textContent = html; else el.innerHTML = html;
   thread.appendChild(el);
-  while (thread.children.length > 6) thread.firstElementChild.remove();
+  while (thread.children.length > 7) thread.firstElementChild.remove();
   return el;
 }
 
 async function play() {
   if (calm) {
     // no motion: the conversation is simply there
-    for (const line of SCRIPT.slice(4)) bubble(line.who, line.text);
+    for (const line of SCRIPT.slice(4)) bubble(line.who, line.text, true);
     setMood('laughing');
     return;
   }
+  // it only plays while it is on screen
+  await new Promise((resolve) => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); resolve(); } }, { threshold: 0.35 });
+    io.observe(thread);
+  });
   for (;;) {
     thread.replaceChildren();
     for (const line of SCRIPT) {
@@ -135,27 +211,27 @@ async function play() {
         await wait(Math.min(1700, 520 + line.text.length * 22));
         el.textContent = line.text;
         status.textContent = 'online';
-        if (line.mood && Date.now() > handsOff) setMood(line.mood);
+        if (line.mood) setMood(line.mood);
         await wait(1150);
       } else if (line.who === 'me') {
         await wait(700);
-        bubble('me', line.text);
+        bubble('me', line.text, true);
         await wait(850);
       } else {
         await wait(500);
-        bubble('day', line.text);
+        bubble('day', line.text, true);
         await wait(450);
       }
     }
     await wait(4200);
-    if (Date.now() > handsOff) setMood('happy');
+    setMood('happy');
   }
 }
 
-/* ---------- arriving on scroll, counting up, the light under the pointer ---------- */
+/* ---------- arriving on scroll, and the light under the pointer ---------- */
 
 function reveal() {
-  const items = $$('.reveal');
+  const items = $$('.reveal, .frame');
   if (calm || !('IntersectionObserver' in window)) {
     for (const el of items) el.classList.add('in');
     return;
@@ -163,41 +239,14 @@ function reveal() {
   const seen = new IntersectionObserver((entries) => {
     // things that come into view together arrive one after another
     entries.filter((e) => e.isIntersecting).forEach((e, i) => {
-      e.target.style.setProperty('--d', `${Math.min(i, 5) * 70}ms`);
+      e.target.style.setProperty('--d', `${Math.min(i, 5) * 90}ms`);
       e.target.classList.add('in');
       seen.unobserve(e.target);
     });
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
   for (const el of items) seen.observe(el);
-  // what is on screen at load never waits for the observer; and if it never fires (a background tab), nothing stays hidden
-  const inView = (el) => el.getBoundingClientRect().top < window.innerHeight;
-  requestAnimationFrame(() => items.filter(inView).forEach((el, i) => {
-    el.style.setProperty('--d', `${Math.min(i, 5) * 70}ms`);
-    el.classList.add('in');
-  }));
-  setTimeout(() => items.filter(inView).forEach((el) => el.classList.add('in')), 1200);
-}
-
-function countUp() {
-  const el = $('[data-count]');
-  if (!el) return;
-  const target = Number(el.dataset.count);
-  const plus = el.hasAttribute('data-plus') ? '+' : '';
-  const show = (n) => { el.textContent = `${Math.round(n).toLocaleString('en-GB')}${plus}`; };
-  if (calm || !('IntersectionObserver' in window)) return show(target);
-  show(0);
-  const io = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    io.disconnect();
-    const t0 = performance.now();
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / 1400);
-      show(target * (1 - (1 - p) ** 4));
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, { threshold: 0.4 });
-  io.observe(el);
+  // if the observer never fires (a background tab), what is on screen is not left hidden
+  setTimeout(() => items.filter((el) => el.getBoundingClientRect().top < window.innerHeight).forEach((el) => el.classList.add('in')), 1500);
 }
 
 for (const card of $$('[data-spot]')) {
@@ -208,11 +257,6 @@ for (const card of $$('[data-spot]')) {
   });
 }
 
-const nav = $('#nav');
-const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
-window.addEventListener('scroll', onScroll, { passive: true });
-onScroll();
-
 reveal();
-countUp();
+frame();
 play();
