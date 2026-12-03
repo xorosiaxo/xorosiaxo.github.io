@@ -1,10 +1,10 @@
 {
   "app": "rosia",
-  "version": "0.2.5",
-  "publishedAt": "2026-11-25T09:44:35.787Z",
-  "notes": "Model and ComfyUI downloads work on any connection (no more 'answered 403'). Setup now opens whenever she is not set up, and a notice in the chat brings it back. New: a short tour of the app. Faster replies on laptops with two graphics chips. Clearer Discord setup.",
-  "url": "rosia-0.2.5.zip",
-  "sha256": "353210317c926f6ec941f218d67f7f919266350554b494b1b7e9508e13208a88",
-  "size": 589680,
-  "signature": "Z5G0ov1rsc/G/mb6xfjJKjIvTGD4A5BOG1EtdDF0ryRwUHCAerrWKA0rkZxrIjySH+/YthvG0zldQzC9r2itBQ=="
+  "version": "3.0.1",
+  "publishedAt": "2026-12-03T18:11:35.488Z",
+  "notes": "Rosia has a new look: the whole window is the scene, with a sky that follows her mood, a dark-glass chat and a dock for chats, memory, reminders, gallery, diary and settings. Replies arrive like a live chat, with typing dots while she works. YouTube no longer starts unrelated things: unclear requests show the best few to pick from, and there is a regional home page. A better music player and video window, a browse view, and choices right in the chat. Videos to watch play again.",
+  "url": "rosia-3.0.1.zip",
+  "sha256": "186c47ae3fed53de859afa70ac0f97cf49c9f7ba0d2ed3402b9ff8b75ba88b31",
+  "size": 671340,
+  "signature": "3hqKdn9ZCXe6VEltPB4C5Agngm+ulV7/jCMpPyT3XuvpN2L99Y6jkwY+keqsJ15Fbon4bnLjzlxCDXgRjm7uDA=="
 }
